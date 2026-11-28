@@ -51,3 +51,7 @@ td {min-width:54px;max-width:244px;overflow-wrap:anywhere;}
 .skip:focus {transform:none;}
 
 .chart svg {border-block:1px dashed var(--border);} .series-line{stroke-width:4;} .chart-dot{fill:var(--accent);} .chart-caption{font-family:monospace;}
+
+.holdout {margin-top:12px;border-top:1px solid var(--border);padding-top:9px;}
+.holdout-heading {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 10px;font-size:.94rem;margin-bottom:7px;}
+.holdout-meta {color:var(--muted);font-size:.82rem;font-weight:400;}

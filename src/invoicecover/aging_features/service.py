@@ -4,30 +4,41 @@ from .contracts import FEATURES, Vintage
 from .engine import aggregate, fit_scaler, scaled_features, support_distance
 
 
-def training_periods(path, prediction_date):
+def _read_periods(path, prediction_date, keep_unmatured):
     batches = []
     with path.open(newline="", encoding="utf-8-sig") as source:
         for row in DictReader(source):
             observed = date.fromisoformat(row["observed"])
             outcome = date.fromisoformat(row["outcome"])
-            if outcome > prediction_date:
+            matured = outcome <= prediction_date
+            if not matured and not keep_unmatured:
                 continue
             if outcome <= observed:
                 raise ValueError("账龄目标观测日必须晚于特征日")
             numbers = tuple(
                 float(row[f"feature_{index}"]) for index in range(len(FEATURES))
             )
-            vintage = Vintage(
-                row["debtor"],
-                row["channel"],
-                observed,
-                (0, 0, 0, 0),
-                numbers,
-                0,
-                int(row["late"]),
+            batches.append(
+                Vintage(
+                    row["debtor"],
+                    row["channel"],
+                    observed,
+                    (0, 0, 0, 0),
+                    numbers,
+                    0,
+                    int(row["late"]) if matured else None,
+                )
             )
-            batches.append(vintage)
     return tuple(sorted(batches, key=lambda item: (item.as_of, item.debtor)))
+
+
+def training_periods(path, prediction_date):
+    return _read_periods(path, prediction_date, keep_unmatured=False)
+
+
+def maturity_periods(path, prediction_date):
+    """保留观察期未满的户月，标签置空以便复盘显式剔除而非误当正常。"""
+    return _read_periods(path, prediction_date, keep_unmatured=True)
 
 
 def evidence(vintages):

@@ -116,6 +116,7 @@ function renderEvidence() {
     byId('evidence-heading').textContent = selected.title;
     byId('evidence-summary').textContent = selected.summary;
     renderTable(byId('stage-records'), selected.records || [], selected.columns);
+    if (selected.holdout) renderHoldout(byId('stage-records'), selected.holdout);
     if (selected.errors?.length) {
         const issues = named('details');
         issues.append(named('summary', `隔离 ${selected.errors.length} 条记录`));
@@ -124,6 +125,19 @@ function renderEvidence() {
         issues.append(records);
         byId('stage-records').append(issues);
     }
+}
+
+function renderHoldout(target, holdout) {
+    const block = named('section', undefined, 'holdout');
+    const heading = named('h3', undefined, 'holdout-heading');
+    heading.append(
+        named('span', `留出期低估核查：${holdout.结论}`),
+        named('span', `有效 ${holdout.有效户月} 户月 · 催收结清 ${holdout.催收结清户} · 剔除 ${holdout.剔除户月}`, 'holdout-meta')
+    );
+    block.append(heading);
+    const table = tableFor(holdout.对照, ['判法', '有效户月', '逾期率', '原概率均值', '是否低估'], null, null, '两种判法并列，结论翻转即报证据不足');
+    block.append(table);
+    target.append(block);
 }
 
 function render(snapshot) {

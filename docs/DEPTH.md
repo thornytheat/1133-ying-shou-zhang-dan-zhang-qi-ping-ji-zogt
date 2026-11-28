@@ -11,7 +11,7 @@ AI/ML / 传统ML
 | M3 账龄特征 | 账龄特征 | 账龄分桶与折内中心化 | `src/invoicecover/aging_features/contracts.py` `src/invoicecover/aging_features/engine.py` `src/invoicecover/aging_features/service.py` | `tests/test_aging_features.py` |
 | M4 账期建模 | 账期建模 | 时序逻辑回归、保序校准和分布外拦截 | `src/invoicecover/term_scorecard/contracts.py` `src/invoicecover/term_scorecard/engine.py` `src/invoicecover/term_scorecard/service.py` | `tests/test_term_scorecard.py` |
 | M5 账期裁定 | 账期裁定 | 按复核优先级排序，逐席守恒 | `src/invoicecover/credit_terms/contracts.py` `src/invoicecover/credit_terms/engine.py` `src/invoicecover/credit_terms/service.py` | `tests/test_credit_terms.py` |
-| M6 回款复盘 | 回款复盘 | 校准分布 PSI 与逐账单金额复核 | `src/invoicecover/collection_vintage/contracts.py` `src/invoicecover/collection_vintage/engine.py` `src/invoicecover/collection_vintage/service.py` | `tests/test_collection_vintage.py` |
+| M6 回款复盘 | 回款复盘 | 校准分布 PSI、逐账单金额复核与留出期低估核查 | `src/invoicecover/collection_vintage/contracts.py` `src/invoicecover/collection_vintage/engine.py` `src/invoicecover/collection_vintage/service.py` | `tests/test_collection_vintage.py` `tests/test_collection_holdout.py` |
 
 ## 边界与证据
 
@@ -27,3 +27,6 @@ AI/ML / 传统ML
 | TRAP-44 | 相邻校准组违序 | 产生错误的业务记录或评分 | PAV 合并并计算 ECE | `src/invoicecover/term_scorecard/engine.py` | `tests/test_term_scorecard.py::test_isotonic_repairs_reversed_probability_order` |
 | TRAP-42 | 追加未来观测 | 产生错误的业务记录或评分 | 历史模型权重不变 | `src/invoicecover/term_scorecard/engine.py` | `tests/test_term_scorecard.py::test_calibration_data_never_changes_training_weights` |
 | TRAP-19 | 超期及高分同时触发 | 产生错误的业务记录或评分 | 先敞口再高分，次序确定 | `src/invoicecover/credit_terms/engine.py` | `tests/test_credit_terms.py::test_competing_rules_keep_conservative_priority_independent_of_input_order` |
+| TRAP-61 | 出分日后晚到回款 | 特征泄漏，回填账龄抬高留出指标 | 从出分日冻结的户月快照取特征，晚到回款不回填 | `src/invoicecover/collection_vintage/service.py` | `tests/test_collection_holdout.py::test_holdout_observations_keep_only_scored_matured_months_after_split` |
+| TRAP-62 | 催收后按期结清 | 照实账漏报低估，一律计逾期误报警 | 两种判法并列，结论翻转报证据不足 | `src/invoicecover/collection_vintage/engine.py` | `tests/test_collection_holdout.py::test_flip_between_methods_reports_insufficient_evidence` |
+| TRAP-63 | 观察期未满或缺原始概率 | 误当正常压低逾期率 | 显式剔除且不计为零 | `src/invoicecover/collection_vintage/engine.py` | `tests/test_collection_holdout.py::test_unmatured_and_unsupported_month_rows_are_excluded_not_zeroed` |

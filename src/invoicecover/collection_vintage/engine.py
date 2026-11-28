@@ -1,6 +1,17 @@
 from collections import defaultdict
 from math import fsum, isfinite, log
-from .contracts import Alarm, CashIntegrity, DriftReport, PerformanceBin
+from .contracts import (
+    Alarm,
+    CashIntegrity,
+    DriftReport,
+    HoldoutAssessment,
+    PerformanceBin,
+    UnderestimationReport,
+    Verdict,
+)
+
+ACTUAL_METHOD = "照实账"
+CONSERVATIVE_METHOD = "一律当逾期"
 
 
 def risk_bucket(probability, buckets):
@@ -72,4 +83,56 @@ def group_terms(vintages, decisions):
     return tuple(
         (channel, term, count, exposure)
         for (channel, term), (count, exposure) in sorted(groups.items())
+    )
+
+
+def _usable(observation):
+    probability = observation.raw_probability
+    return (
+        observation.matured
+        and type(probability) in (int, float)
+        and isfinite(probability)
+        and 0 <= probability <= 1
+    )
+
+
+def _assess(method, usable, observed):
+    count = len(usable)
+    expected = fsum(row.raw_probability for row in usable) / count
+    rate = sum(1 for row in usable if observed(row)) / count
+    return HoldoutAssessment(method, count, rate, expected, rate > expected)
+
+
+def assess_holdout(observations):
+    usable = [row for row in observations if _usable(row)]
+    excluded = len(observations) - len(usable)
+    if not usable:
+        empty = HoldoutAssessment(ACTUAL_METHOD, 0, None, None, None)
+        return UnderestimationReport(
+            empty,
+            HoldoutAssessment(CONSERVATIVE_METHOD, 0, None, None, None),
+            Verdict.EMPTY,
+            0,
+            0,
+            excluded,
+        )
+    # 照实账：催收后按期结清的户按实际记账结果计为正常。
+    actual = _assess(ACTUAL_METHOD, usable, lambda row: row.overdue)
+    # 一律计逾期：同一批催收户改判为逾期，用于上界对照。
+    conservative = _assess(
+        CONSERVATIVE_METHOD, usable, lambda row: row.overdue or row.cured
+    )
+    if actual.underestimated != conservative.underestimated:
+        verdict = Verdict.INSUFFICIENT
+    elif actual.underestimated:
+        verdict = Verdict.UNDERESTIMATED
+    else:
+        verdict = Verdict.NOT_UNDERESTIMATED
+    return UnderestimationReport(
+        actual,
+        conservative,
+        verdict,
+        len(usable),
+        sum(1 for row in usable if row.cured),
+        excluded,
     )

@@ -9,6 +9,13 @@ class Alarm(StrEnum):
     EMPTY = "无可比样本"
 
 
+class Verdict(StrEnum):
+    UNDERESTIMATED = "低估"
+    NOT_UNDERESTIMATED = "未低估"
+    INSUFFICIENT = "证据不足"
+    EMPTY = "无可比样本"
+
+
 @dataclass(frozen=True)
 class PerformanceBin:
     lower: float
@@ -33,3 +40,31 @@ class CashIntegrity:
     cents_open: int
     cents_gap: int
     invoice_count: int
+
+
+@dataclass(frozen=True)
+class HoldoutObservation:
+    debtor: str
+    raw_probability: float | None
+    matured: bool
+    overdue: bool
+    cured: bool
+
+
+@dataclass(frozen=True)
+class HoldoutAssessment:
+    method: str
+    observations: int
+    actual_rate: float | None
+    expected_rate: float | None
+    underestimated: bool | None
+
+
+@dataclass(frozen=True)
+class UnderestimationReport:
+    actual: HoldoutAssessment
+    conservative: HoldoutAssessment
+    verdict: Verdict
+    observations: int
+    cured: int
+    excluded: int

@@ -20,7 +20,10 @@ def run(capacity=None):
     invoices = invoice.from_csv(DATA / "september_open_invoices.csv", cutoff=AS_OF)
     cash = payments.from_csv(DATA / "clearing_house_receipts.csv", invoices)
     accounts = aging.aggregate(invoices.bills, cash.statements, AS_OF)
-    history = aging.training_periods(DATA / "matured_month_end_snapshots.csv", AS_OF)
+    periods = aging.maturity_periods(
+        DATA / "matured_month_end_snapshots.csv", AS_OF
+    )
+    history = tuple(record for record in periods if record.target is not None)
     risk_model = model.fit(history, SPLIT)
     scores = model.evaluate_book(risk_model, accounts)
     queue = review.dispatch(accounts, scores, review.ReviewPolicy(seats))
@@ -43,6 +46,10 @@ def run(capacity=None):
     holdout = reliability_notes(
         evaluate_folds(history, [(date(2026, 4, 1), SPLIT, AS_OF)])
     )
+    holdout_observations = collection.holdout_observations(
+        periods, risk_model.card, SPLIT, model.predict
+    )
+    underestimation = collection.underestimation(holdout_observations)
     forecast_evidence = {**model.evidence(risk_model), "独立留出": holdout}
     credit_evidence = {
         **review.evidence(queue),
@@ -58,6 +65,7 @@ def run(capacity=None):
             "进入复核": seats - queue.open_seats,
             "未结余额（元）": integrity.cents_open / 100,
             "未达评分支持": distribution.excluded,
+            "留出期低估": underestimation.verdict,
         },
         "columns": {
             "debtor": "经销商",
@@ -80,6 +88,12 @@ def run(capacity=None):
             aging.evidence(accounts),
             forecast_evidence,
             credit_evidence,
-            collection.evidence(distribution, integrity, accounts, queue.decisions),
+            collection.evidence(
+                distribution,
+                integrity,
+                accounts,
+                queue.decisions,
+                underestimation,
+            ),
         ],
     }
